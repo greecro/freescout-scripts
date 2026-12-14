@@ -44,6 +44,7 @@ Internet → Cloudflare → NPMPlus (SSL, Real-IP) → LXC FreeScout
 | `restore.sh` | LXC | DB + Storage aus R2 oder lokalem Snapshot wiederherstellen | Bei Bedarf |
 | `status.sh` | LXC | Dashboard: Version, Disk, Queue, Cron, SSL, letzte Backups | Bei Bedarf |
 | `health-check.sh` | LXC | HTTP, DB, Queue, Cron + Webhook bei Fehler | Bei Bedarf / Cron |
+| `mailbox-retention.php` | LXC (www-data) | Abgeschlossene Konversationen eines Postfachs nach Frist endgültig löschen (Standard Trockenlauf, `--apply` löscht) | Täglich, je Postfach mit Löschfrist |
 
 ---
 
@@ -313,6 +314,7 @@ bash /usr/local/bin/freescout-restore.sh
 | `0 2 * * *` | `freescout-db-backup.sh` | DB → R2 |
 | `0 3 * * *` | `freescout-storage-backup.sh` | storage → R2 |
 | `0 4 * * 0` | `freescout-backup-verify.sh` | Wöchentliche R2-Verify |
+| `30 4 * * *` | `php /usr/local/sbin/mailbox-retention.php --mailbox=24 --days=90 --apply` (www-data, `/etc/cron.d/freescout-retention`) | macscreeny-Support: geschlossene Fälle nach 90 Tagen löschen (erst nach Freigabe aktiv) |
 
 Slack-Alert bei Fehlern: POST an `SLACK_WEBHOOK_URL` (Slack Incoming Webhook), JSON `{"text": "…"}`. Nur im Fehlerfall, kein „OK"-Spam.
 
