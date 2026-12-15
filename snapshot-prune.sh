@@ -2,7 +2,7 @@
 # Löscht Update-Kopien nach SNAPSHOT_KEEP_DAYS Tagen (Standard 7).
 # Fasst nur Verzeichnisse mit dem Namensmuster der Update-Kopien an:
 #   /var/snapshots/freescout-JJJJMMTT-HHMMSS
-# Aufruf: täglich per cron und am Anfang von update-freescout.sh.
+# Aufruf: stündlich per cron und am Anfang von update-freescout.sh.
 
 set -euo pipefail
 

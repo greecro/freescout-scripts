@@ -283,7 +283,7 @@ FreeScout's OIDC-Integration ist ein **kostenpflichtiges Modul** (ca. 49 USD, [f
 |---|---|---|---|
 | DB-Dump (gzip) | `r2:backups/freescout/db-<hostname>/` | Täglich 02:00 | 7 Tage lokal, R2 per Versioning |
 | Storage-Mirror | `r2:backups/freescout/storage-<hostname>/` | Täglich 03:00 | rclone-Mirror (laufend aktuell) |
-| Pre-Update-Snapshot | `/var/snapshots/freescout-<datum>/` | Vor jedem Update | höchstens 5 Stück und 7 Tage (`snapshot-prune.sh`, täglich 04:30); nach erfolgreichem Update mit `age` verschlüsselt |
+| Pre-Update-Snapshot | `/var/snapshots/freescout-<datum>/` | Vor jedem Update | höchstens 5 Stück und 7 Tage (`snapshot-prune.sh`, stündlich); nach erfolgreichem Update mit `age` verschlüsselt |
 
 **Features:**
 - `flock`-protected: keine Doppelläufe bei langen Backups

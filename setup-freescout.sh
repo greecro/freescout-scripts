@@ -521,7 +521,7 @@ crontab -l 2>/dev/null > /tmp/cron.root || true
 grep -q "db-backup.sh"      /tmp/cron.root || echo "0 2 * * * /usr/local/sbin/db-backup.sh" >> /tmp/cron.root
 grep -q "storage-backup.sh" /tmp/cron.root || echo "0 3 * * * /usr/local/sbin/storage-backup.sh" >> /tmp/cron.root
 grep -q "backup-verify.sh"  /tmp/cron.root || echo "0 4 * * 0 /usr/local/sbin/backup-verify.sh" >> /tmp/cron.root
-grep -q "snapshot-prune.sh" /tmp/cron.root || echo "30 4 * * * /usr/local/sbin/snapshot-prune.sh" >> /tmp/cron.root
+grep -q "snapshot-prune.sh" /tmp/cron.root || echo "30 * * * * /usr/local/sbin/snapshot-prune.sh" >> /tmp/cron.root
 crontab /tmp/cron.root
 rm -f /tmp/cron.root
 log "Backup-Crons gesetzt."
