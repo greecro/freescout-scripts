@@ -496,7 +496,7 @@ log "UFW aktiv (22, 80, 443)."
 # ── Phase 15: Helper-Scripts installieren ──────────────────────────────────
 info "Phase 15/16: Helper-Scripts nach /usr/local/sbin/..."
 REPO_BASE="https://raw.githubusercontent.com/greecro/freescout-scripts/main"
-for script in db-backup.sh storage-backup.sh backup-verify.sh update-freescout.sh restore.sh status.sh health-check.sh; do
+for script in db-backup.sh storage-backup.sh backup-verify.sh update-freescout.sh restore.sh status.sh health-check.sh snapshot-prune.sh; do
     if [[ -f "$(dirname "$0")/${script}" ]]; then
         cp "$(dirname "$0")/${script}" "/usr/local/sbin/${script}"
     else
@@ -521,6 +521,7 @@ crontab -l 2>/dev/null > /tmp/cron.root || true
 grep -q "db-backup.sh"      /tmp/cron.root || echo "0 2 * * * /usr/local/sbin/db-backup.sh" >> /tmp/cron.root
 grep -q "storage-backup.sh" /tmp/cron.root || echo "0 3 * * * /usr/local/sbin/storage-backup.sh" >> /tmp/cron.root
 grep -q "backup-verify.sh"  /tmp/cron.root || echo "0 4 * * 0 /usr/local/sbin/backup-verify.sh" >> /tmp/cron.root
+grep -q "snapshot-prune.sh" /tmp/cron.root || echo "30 4 * * * /usr/local/sbin/snapshot-prune.sh" >> /tmp/cron.root
 crontab /tmp/cron.root
 rm -f /tmp/cron.root
 log "Backup-Crons gesetzt."

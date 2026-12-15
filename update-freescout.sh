@@ -1,5 +1,8 @@
 #!/bin/bash
 # FreeScout-Update: Pre-Update-Snapshot, git pull, composer, artisan, Worker-Restart.
+# Die Update-Kopie wird nach erfolgreichem Lauf mit age verschlüsselt
+# (/etc/freescout/backup-recipient.txt) und nach 7 Tagen gelöscht (snapshot-prune.sh).
+# --snapshot-only: nur die Kopie anlegen, verschlüsseln und aufräumen, kein Update.
 
 set -euo pipefail
 
@@ -16,13 +19,37 @@ source /etc/freescout/config
 
 cd "$INSTALL_DIR" || err "INSTALL_DIR nicht gefunden: ${INSTALL_DIR}"
 
-echo -e "${BOLD}FreeScout-Update${NC}"
-read -rp "Update jetzt starten? [j/N]: " confirm
-[[ "$confirm" != "j" && "$confirm" != "J" ]] && err "Abgebrochen."
+SNAPSHOT_ONLY=false
+[[ "${1:-}" == "--snapshot-only" ]] && SNAPSHOT_ONLY=true
+
+if ! $SNAPSHOT_ONLY; then
+    echo -e "${BOLD}FreeScout-Update${NC}"
+    read -rp "Update jetzt starten? [j/N]: " confirm
+    [[ "$confirm" != "j" && "$confirm" != "J" ]] && err "Abgebrochen."
+fi
+
+# Update-Kopie verschlüsseln: Klartext nur so lange, wie er für ein Rollback gebraucht wird.
+RECIPIENT_FILE=/etc/freescout/backup-recipient.txt
+encrypt_snapshot() {
+    if [[ ! -s "$RECIPIENT_FILE" ]] || ! command -v age >/dev/null; then
+        warn "Update-Kopie bleibt UNVERSCHLÜSSELT (age oder ${RECIPIENT_FILE} fehlt): ${SNAP_DIR}"
+        return 0
+    fi
+    local f
+    for f in "${SNAP_DIR}/db.sql.gz" "${SNAP_DIR}/storage.tar.gz"; do
+        [[ -f "$f" ]] || continue
+        age -R "$RECIPIENT_FILE" -o "${f}.age" "$f"
+        [[ -s "${f}.age" ]] || err "Verschlüsselung fehlgeschlagen: ${f}"
+        rm -f "$f"
+    done
+    log "Update-Kopie verschlüsselt (age). Entschlüsseln nur mit dem privaten Schlüssel aus 1Password."
+}
 
 # ── Pre-Update-Snapshot ────────────────────────────────────────────────────
+umask 077
 SNAP_DIR="/var/snapshots/freescout-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$SNAP_DIR"
+chmod 700 /var/snapshots "$SNAP_DIR"
 
 DB_PASS=$(grep '^DB_PASS=' /etc/freescout/db-credentials.txt | cut -d= -f2-)
 info "Pre-Update-Snapshot: DB-Dump..."
@@ -34,8 +61,15 @@ info "Pre-Update-Snapshot: Storage..."
 tar -czf "${SNAP_DIR}/storage.tar.gz" -C "$INSTALL_DIR" storage
 log "Storage-Snapshot: $(du -h "${SNAP_DIR}/storage.tar.gz" | cut -f1)"
 
-# Retention: nur 5 Snapshots
+# Retention: höchstens 5 Kopien und keine älter als 7 Tage (nur Namensmuster der Update-Kopien)
 ls -1dt /var/snapshots/freescout-* 2>/dev/null | tail -n +6 | xargs rm -rf 2>/dev/null || true
+/usr/local/sbin/snapshot-prune.sh || warn "snapshot-prune.sh fehlgeschlagen."
+
+if $SNAPSHOT_ONLY; then
+    encrypt_snapshot
+    echo "Snapshot: ${SNAP_DIR}"
+    exit 0
+fi
 
 # ── Maintenance-Mode ───────────────────────────────────────────────────────
 info "Maintenance-Mode aktivieren..."
@@ -49,6 +83,7 @@ rollback() {
     warn "Rollback einleiten..."
     runuser -u www-data -- php artisan up || true
     warn "Snapshot zum Wiederherstellen: ${SNAP_DIR}"
+    warn "Die Kopie bleibt für das Rollback unverschlüsselt und wird nach 7 Tagen gelöscht."
     warn "Manuelles Rollback: bash restore.sh <snapshot-name>"
 }
 trap rollback ERR
@@ -102,6 +137,8 @@ runuser -u www-data -- php artisan up
 
 ROLLBACK_NEEDED=false
 trap - ERR
+
+encrypt_snapshot
 
 # ── HTTP-Test ──────────────────────────────────────────────────────────────
 sleep 2

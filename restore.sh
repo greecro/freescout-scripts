@@ -46,6 +46,19 @@ case "$src" in
         [[ ! -d "$SNAPSHOT" ]] && err "Ungültige Auswahl."
         DB_FILE="${SNAPSHOT}/db.sql.gz"
         STORAGE_FILE="${SNAPSHOT}/storage.tar.gz"
+
+        # Verschlüsselte Update-Kopie (seit 2026-12-15): in ein temporäres Verzeichnis entschlüsseln
+        if [[ ! -f "$DB_FILE" && -f "${DB_FILE}.age" ]]; then
+            [[ -f /etc/freescout/age-key.txt ]] || err "Privater age-Key fehlt: /etc/freescout/age-key.txt (aus 1Password holen, danach wieder entfernen)"
+            umask 077
+            TMP=$(mktemp -d)
+            trap 'rm -rf "$TMP"' EXIT
+            info "age-Decrypt..."
+            age -d -i /etc/freescout/age-key.txt -o "${TMP}/db.sql.gz" "${DB_FILE}.age"
+            age -d -i /etc/freescout/age-key.txt -o "${TMP}/storage.tar.gz" "${STORAGE_FILE}.age"
+            DB_FILE="${TMP}/db.sql.gz"
+            STORAGE_FILE="${TMP}/storage.tar.gz"
+        fi
         ;;
     2)
         TMP=$(mktemp -d)
