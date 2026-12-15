@@ -39,7 +39,7 @@ Internet → Cloudflare → NPMPlus (SSL, Real-IP) → LXC FreeScout
 | `migrate-import.sh` | LXC | Export-Bundle importieren, Web-Installer überspringen | Einmalig (Migration) |
 | `db-backup.sh` | LXC | MariaDB-Dump → R2 (flock, optional age-verschlüsselt) | Täglich |
 | `storage-backup.sh` | LXC | storage/ + Modules/ → R2 (rclone-Mirror) | Täglich |
-| `backup-verify.sh` | LXC | Integritätsprüfung R2-Backups (+ monatlich Test-Restore) | Wöchentlich |
+| `backup-verify.sh` | LXC | Integritätsprüfung R2-Backups (+ monatlich Test-Restore). Bei verschlüsselten Dumps ohne privaten Schlüssel auf dem Gast: keine Inhaltsprüfung und kein healthchecks-Ping; die Inhaltsprüfung läuft dann auf dem MacBook Air (`proxmox-cluster/scripts/air-dump-verify.sh`, Check `macbook-air-dump-verify`). | Wöchentlich |
 | `update-freescout.sh` | LXC | Pre-Snapshot + git pull + composer + artisan | Bei Bedarf |
 | `restore.sh` | LXC | DB + Storage aus R2 oder lokalem Snapshot wiederherstellen | Bei Bedarf |
 | `status.sh` | LXC | Dashboard: Version, Disk, Queue, Cron, SSL, letzte Backups | Bei Bedarf |

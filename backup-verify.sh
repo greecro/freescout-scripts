@@ -25,12 +25,17 @@ source /etc/freescout/config
 
 # notify() + healthchecks laden (No-Op ohne notify.sh / healthchecks.env)
 if ! source /etc/freescout/notify.sh 2>/dev/null; then notify(){ :;}; hc_start(){ :;}; hc_report(){ :;}; fi
-hc_start "${HC_URL_BACKUP_VERIFY:-}"
+# Verschlüsselte Dumps ohne privaten Schlüssel auf dem Gast: Der Inhalt ist hier nicht prüfbar.
+# Dann kein healthchecks-Ping (weder Start noch Erfolg): Die Inhaltsprüfung läuft wöchentlich auf
+# dem MacBook Air (Check macbook-air-dump-verify, proxmox-cluster/scripts/air-dump-verify.sh).
+CONTENT_CHECK=true
+if [[ -s /etc/freescout/backup-recipient.txt && ! -f /etc/freescout/age-key.txt ]]; then CONTENT_CHECK=false; fi
+if $CONTENT_CHECK; then hc_start "${HC_URL_BACKUP_VERIFY:-}"; fi
 
 echo "==[ $(date -Iseconds) ${DEEP:+DEEP} ]==" >> "$LOG_FILE"
 
 TMP=$(mktemp -d)
-trap 'rc=$?; rm -rf "$TMP"; hc_report $rc' EXIT
+trap 'rc=$?; rm -rf "$TMP"; if $CONTENT_CHECK; then hc_report $rc; fi' EXIT
 
 REMOTE_DB="r2:${R2_BUCKET}/${R2_PREFIX}db-${APP_HOSTNAME}/"
 
@@ -55,7 +60,7 @@ if [[ "$DUMP" == *.age ]]; then
     fi
     # Verify-Decrypt mit privatem Key
     if [[ ! -f /etc/freescout/age-key.txt ]]; then
-        warn "Privater age-Key fehlt unter /etc/freescout/age-key.txt — Verify ohne Decrypt."
+        warn "Privater age-Key fehlt unter /etc/freescout/age-key.txt — keine Inhaltsprüfung, kein healthchecks-Ping (Prüfung läuft auf dem MacBook Air)."
         exit 0
     fi
     age -d -i /etc/freescout/age-key.txt "$DUMP" > "${DUMP%.age}" 2>>"$LOG_FILE" || err "age-Decrypt fehlgeschlagen."
