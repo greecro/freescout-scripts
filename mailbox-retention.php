@@ -1,4 +1,6 @@
 <?php
+// NICHT EINSETZEN ohne Freigabe von Dany (Entscheidung 2026-12-14: Support-Mails werden nicht gelöscht).
+// Stand 2026-12-15: auf dem Gast weder vorhanden noch als Cron eingerichtet.
 // Löscht abgeschlossene Konversationen eines Postfachs nach Ablauf einer Frist endgültig.
 // Standard ist ein Trockenlauf; gelöscht wird nur mit --apply.
 // Aufruf (als www-data): php mailbox-retention.php --mailbox=24 --days=90 [--apply]
