@@ -15,6 +15,19 @@ info() { echo -e "${BLUE}[i]${NC} $1"; }
 source /etc/freescout/config
 DB_PASS=$(grep '^DB_PASS=' /etc/freescout/db-credentials.txt | cut -d= -f2-)
 
+# HTTP-Test: nginx beantwortet nur Anfragen mit dem Host der Instanz (ohne Host-Header 403).
+# --http-check: nur diesen Test ausführen, nichts wiederherstellen.
+http_check() {
+    local ip code
+    ip=$(hostname -I | awk '{print $1}')
+    code=$(curl -sk -o /dev/null -w "%{http_code}" -H "Host: ${DOMAIN}" "http://${ip}/login" || echo "000")
+    case "$code" in
+        200|302) log "HTTP ${code} — Restore OK." ;;
+        *)       err "HTTP ${code} — Restore fehlgeschlagen. Manuell prüfen: tail /var/log/nginx/freescout-error.log" ;;
+    esac
+}
+if [[ "${1:-}" == "--http-check" ]]; then http_check; exit 0; fi
+
 clear
 echo -e "${BOLD}"
 echo "╔══════════════════════════════════════════════╗"
@@ -127,9 +140,4 @@ supervisorctl start freescout-worker:* || warn "Worker-Start fehlgeschlagen."
 
 # ── HTTP-Test mit Auto-Rollback ────────────────────────────────────────────
 sleep 2
-LXC_IP=$(hostname -I | awk '{print $1}')
-HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" "http://${LXC_IP}/login" || echo "000")
-case "$HTTP_CODE" in
-    200|302) log "HTTP ${HTTP_CODE} — Restore OK." ;;
-    *)       err "HTTP ${HTTP_CODE} — Restore fehlgeschlagen. Manuell prüfen: tail /var/log/nginx/freescout-error.log" ;;
-esac
+http_check

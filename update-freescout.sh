@@ -28,6 +28,17 @@ if ! $SNAPSHOT_ONLY; then
     [[ "$confirm" != "j" && "$confirm" != "J" ]] && err "Abgebrochen."
 fi
 
+# HTTP-Test: nginx beantwortet nur Anfragen mit dem Host der Instanz (ohne Host-Header 403).
+http_check() {
+    local ip code
+    ip=$(hostname -I | awk '{print $1}')
+    code=$(curl -sk -o /dev/null -w "%{http_code}" -H "Host: ${DOMAIN}" "http://${ip}/login" || echo "000")
+    case "$code" in
+        200|302) log "HTTP ${code} — alles OK." ;;
+        *)       warn "HTTP ${code} — bitte manuell prüfen."; return 1 ;;
+    esac
+}
+
 # Update-Kopie verschlüsseln: Klartext nur so lange, wie er für ein Rollback gebraucht wird.
 RECIPIENT_FILE=/etc/freescout/backup-recipient.txt
 encrypt_snapshot() {
@@ -38,7 +49,7 @@ encrypt_snapshot() {
     local f
     for f in "${SNAP_DIR}/db.sql.gz" "${SNAP_DIR}/storage.tar.gz"; do
         [[ -f "$f" ]] || continue
-        age -R "$RECIPIENT_FILE" -o "${f}.age" "$f"
+        (umask 077; age -R "$RECIPIENT_FILE" -o "${f}.age" "$f")
         [[ -s "${f}.age" ]] || err "Verschlüsselung fehlgeschlagen: ${f}"
         rm -f "$f"
     done
@@ -61,6 +72,8 @@ info "Pre-Update-Snapshot: Storage..."
 tar -czf "${SNAP_DIR}/storage.tar.gz" -C "$INSTALL_DIR" storage
 log "Storage-Snapshot: $(du -h "${SNAP_DIR}/storage.tar.gz" | cut -f1)"
 
+umask 022   # enge Rechte nur für die Kopie, nicht für git pull und composer
+
 # Retention: höchstens 5 Kopien und keine älter als 7 Tage (nur Namensmuster der Update-Kopien)
 ls -1dt /var/snapshots/freescout-* 2>/dev/null | tail -n +6 | xargs rm -rf 2>/dev/null || true
 /usr/local/sbin/snapshot-prune.sh || warn "snapshot-prune.sh fehlgeschlagen."
@@ -68,6 +81,7 @@ ls -1dt /var/snapshots/freescout-* 2>/dev/null | tail -n +6 | xargs rm -rf 2>/de
 if $SNAPSHOT_ONLY; then
     encrypt_snapshot
     echo "Snapshot: ${SNAP_DIR}"
+    http_check || true
     exit 0
 fi
 
@@ -142,12 +156,7 @@ encrypt_snapshot
 
 # ── HTTP-Test ──────────────────────────────────────────────────────────────
 sleep 2
-LXC_IP=$(hostname -I | awk '{print $1}')
-HTTP_CODE=$(curl -sk -o /dev/null -w "%{http_code}" "http://${LXC_IP}/login" || echo "000")
-case "$HTTP_CODE" in
-    200|302) log "HTTP ${HTTP_CODE} — alles OK." ;;
-    *)       warn "HTTP ${HTTP_CODE} — bitte manuell prüfen." ;;
-esac
+http_check || true
 
 echo ""
 log "Update abgeschlossen."
