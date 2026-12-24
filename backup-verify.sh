@@ -102,8 +102,8 @@ if $DEEP; then
 fi
 
 # ── Storage-Mirror-Statistik ───────────────────────────────────────────────
-REMOTE_STORAGE="r2:${R2_BUCKET}/${R2_PREFIX}storage-${APP_HOSTNAME}/"
-log "Storage-Mirror-Statistik..."
+REMOTE_STORAGE="r2:${R2_BUCKET}/${R2_PREFIX}storage-age-${APP_HOSTNAME}/"
+log "Storage-Archiv-Statistik (age-verschlüsselt)..."
 STATS=$(rclone size "$REMOTE_STORAGE" 2>/dev/null || echo "?")
 log "${STATS}"
 

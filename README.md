@@ -20,7 +20,7 @@ Internet → Cloudflare → NPMPlus (SSL, Real-IP) → LXC FreeScout
                                                       ├─ Cron (FreeScout-Scheduler)
                                                       └─ Backups → r2:backups/freescout/
                                                             ├─ db-<hostname>/      (täglich 02:00, gzip + optional age)
-                                                            └─ storage-<hostname>/ (täglich 03:00, rclone-Mirror)
+                                                            └─ storage-age-<hostname>/ (täglich 03:00, age-Archiv, 7 Tage)
 
          SMTP-Outgoing ← pro Mailbox im FreeScout-UI konfiguriert (nicht in .env)
          Authentik-OIDC ← Stub vorbereitet (Modul separat kaufen, ~49 USD)
@@ -38,7 +38,7 @@ Internet → Cloudflare → NPMPlus (SSL, Real-IP) → LXC FreeScout
 | `migrate-from-cloudron.sh` | Cloudron-Host | Export-Bundle erzeugen (SQL, storage, Modules, APP_KEY) | Einmalig (Migration) |
 | `migrate-import.sh` | LXC | Export-Bundle importieren, Web-Installer überspringen | Einmalig (Migration) |
 | `db-backup.sh` | LXC | MariaDB-Dump → R2 (flock, optional age-verschlüsselt) | Täglich |
-| `storage-backup.sh` | LXC | storage/ + Modules/ → R2 (rclone-Mirror) | Täglich |
+| `storage-backup.sh` | LXC | storage/ als age-Archiv + Modules/ als Mirror → R2 | Täglich |
 | `backup-verify.sh` | LXC | Integritätsprüfung R2-Backups (+ monatlich Test-Restore). Bei verschlüsselten Dumps ohne privaten Schlüssel auf dem Gast: keine Inhaltsprüfung und kein healthchecks-Ping; die Inhaltsprüfung läuft dann auf dem MacBook Air (`proxmox-cluster/scripts/air-dump-verify.sh`, Check `macbook-air-dump-verify`). | Wöchentlich |
 | `update-freescout.sh` | LXC | Pre-Snapshot + git pull + composer + artisan | Bei Bedarf |
 | `restore.sh` | LXC | DB + Storage aus R2 oder lokalem Snapshot wiederherstellen | Bei Bedarf |
@@ -282,7 +282,7 @@ FreeScout's OIDC-Integration ist ein **kostenpflichtiges Modul** (ca. 49 USD, [f
 | Backup-Typ | Pfad | Frequenz | Retention |
 |---|---|---|---|
 | DB-Dump (gzip) | `r2:backups/freescout/db-<hostname>/` | Täglich 02:00 | 7 Tage lokal, R2 per Versioning |
-| Storage-Mirror | `r2:backups/freescout/storage-<hostname>/` | Täglich 03:00 | rclone-Mirror (laufend aktuell) |
+| Storage-Archiv | `r2:backups/freescout/storage-age-<hostname>/` | Täglich 03:00 | `storage-<Zeit>.tar.gz.age`, 7 Tage; seit 2026-12-24 kein Klartext-Mirror mehr (Anhänge, Postfach-Exporte). `restore.sh` entschlüsselt mit `/etc/freescout/age-key.txt` |
 | Pre-Update-Snapshot | `/var/snapshots/freescout-<datum>/` | Vor jedem Update | höchstens 5 Stück und 7 Tage (`snapshot-prune.sh`, stündlich); nach erfolgreichem Update mit `age` verschlüsselt |
 
 **Features:**

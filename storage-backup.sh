@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tägliches Storage-Backup → R2 (rclone-Mirror). flock-protected.
+# Tägliches Storage-Backup → R2 (storage/ als age-Archiv, Modules/ als rclone-Mirror). flock-protected.
 
 set -euo pipefail
 
@@ -27,19 +27,30 @@ trap 'hc_report $?' EXIT
 
 echo "==[ $(date -Iseconds) ]==" >> "$LOG_FILE"
 
-REMOTE_STORAGE="r2:${R2_BUCKET}/${R2_PREFIX}storage-${APP_HOSTNAME}/"
+# storage/ enthält Mail-Anhänge und Postfach-Exporte: seit 2026-12-24 nur als age-verschlüsseltes Archiv
+# nach R2, nie mehr als Klartext-Mirror. 7 Tage Aufbewahrung.
+REMOTE_STORAGE_AGE="r2:${R2_BUCKET}/${R2_PREFIX}storage-age-${APP_HOSTNAME}/"
 REMOTE_MODULES="r2:${R2_BUCKET}/${R2_PREFIX}modules-${APP_HOSTNAME}/"
 
-# ── Storage-Mirror ─────────────────────────────────────────────────────────
-log "rclone sync storage/ → ${REMOTE_STORAGE}"
-if rclone sync "${INSTALL_DIR}/storage" "$REMOTE_STORAGE" \
-    --exclude "logs/**" --exclude "framework/cache/**" --exclude "framework/sessions/**" --exclude "framework/views/**" \
-    --bwlimit "08:00,8M 22:00,off" \
-    --transfers 8 --checkers 16 \
-    --log-file="$LOG_FILE" --log-level INFO; then
-    log "storage/ OK."
+# ── Storage als verschlüsseltes Archiv ─────────────────────────────────────
+if [[ -s /etc/freescout/backup-recipient.txt ]]; then
+    ARCHIVE="storage-$(date +%Y%m%d-%H%M%S).tar.gz.age"
+    TMPAGE=$(mktemp --suffix=.age)
+    log "storage/ → ${REMOTE_STORAGE_AGE}${ARCHIVE}"
+    if tar -C "$INSTALL_DIR" --exclude="storage/logs" --exclude="storage/framework/cache" \
+           --exclude="storage/framework/sessions" --exclude="storage/framework/views" -czf - storage \
+         | age -R /etc/freescout/backup-recipient.txt -o "$TMPAGE" \
+       && rclone copyto "$TMPAGE" "${REMOTE_STORAGE_AGE}${ARCHIVE}" --s3-no-check-bucket \
+            --bwlimit "08:00,8M 22:00,off" --log-file="$LOG_FILE" --log-level INFO; then
+        log "storage/ OK ($(du -h "$TMPAGE" | cut -f1), verschlüsselt)."
+        rclone delete "$REMOTE_STORAGE_AGE" --min-age 7d --log-file="$LOG_FILE" --log-level INFO \
+            || warn "Aufräumen alter Storage-Archive fehlgeschlagen."
+    else
+        err "storage/-Archiv fehlgeschlagen."
+    fi
+    rm -f "$TMPAGE"
 else
-    err "storage/-Sync fehlgeschlagen."
+    err "backup-recipient.txt fehlt, storage/ nicht gesichert (kein Klartext-Upload)."
 fi
 
 # ── Modules-Mirror (selten geändert, aber wichtig) ─────────────────────────

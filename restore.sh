@@ -90,9 +90,14 @@ case "$src" in
             DB_FILE="${DB_FILE%.age}"
         fi
 
-        info "Lade Storage-Mirror aus R2..."
+        # storage/ liegt seit 2026-12-24 nur als age-verschlüsseltes Archiv in storage-age-<host>/
+        info "Lade neuestes Storage-Archiv aus R2..."
+        ST_LATEST=$(rclone lsf "r2:${R2_BUCKET}/${R2_PREFIX}storage-age-${APP_HOSTNAME}/" --files-only | sort | tail -n1)
+        [[ -z "$ST_LATEST" ]] && err "Kein Storage-Archiv in R2."
+        [[ -f /etc/freescout/age-key.txt ]] || err "Privater age-Key fehlt: /etc/freescout/age-key.txt"
+        rclone copy "r2:${R2_BUCKET}/${R2_PREFIX}storage-age-${APP_HOSTNAME}/${ST_LATEST}" "$TMP/"
+        age -d -i /etc/freescout/age-key.txt "${TMP}/${ST_LATEST}" | tar -xzf - -C "$TMP"
         STORAGE_DIR="${TMP}/storage"
-        rclone copy "r2:${R2_BUCKET}/${R2_PREFIX}storage-${APP_HOSTNAME}/" "$STORAGE_DIR/"
         STORAGE_FILE=""  # wird unten anders behandelt
         ;;
     *) err "Ungültige Auswahl." ;;
