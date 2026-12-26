@@ -1,10 +1,12 @@
 <?php
-// NICHT EINSETZEN ohne Freigabe von Dany (Entscheidung 2026-12-14: Support-Mails werden nicht gelöscht).
-// Stand 2026-12-15: auf dem Gast weder vorhanden noch als Cron eingerichtet.
+// Im Einsatz nur für support@macscreeny.com (Postfach 24), 3 Jahre nach dem letzten Kontakt
+// (Entscheidung Lena 2026-12-26, ersetzt die Sperre vom 2026-12-14). Täglich über mailbox-retention.sh.
+// Weitere Postfächer nur mit neuer Freigabe.
 // Löscht abgeschlossene Konversationen eines Postfachs nach Ablauf einer Frist endgültig.
 // Standard ist ein Trockenlauf; gelöscht wird nur mit --apply.
-// Aufruf (als www-data): php mailbox-retention.php --mailbox=24 --days=90 [--apply]
-// Erfasst nur: Status geschlossen, Zustand veröffentlicht, closed_at gesetzt und älter als die Frist.
+// Aufruf (als www-data): php mailbox-retention.php --mailbox=24 --days=1095 [--apply]
+// Erfasst nur: Status geschlossen, Zustand veröffentlicht, closed_at gesetzt und älter als die Frist,
+// letzte Antwort und letzte Kundenantwort ebenfalls älter als die Frist oder nicht gesetzt (letzter Kontakt).
 // Nicht erfasst: offene, wartende, Spam, Entwürfe, gelöschte (Papierkorb) und Fälle ohne closed_at.
 // Gelöscht wird über FreeScouts eigene Funktion Conversation::deleteConversationsForever
 // (Threads, Anhänge, Follower, Ordnerzuordnung, Zähler). Ausgabe nur Zahlen und IDs, keine Inhalte.
@@ -37,6 +39,8 @@ $ids = Conversation::where('mailbox_id', $mailbox)
     ->where('state', Conversation::STATE_PUBLISHED)
     ->whereNotNull('closed_at')
     ->where('closed_at', '<', $cutoff)
+    ->where(function ($q) use ($cutoff) { $q->whereNull('last_reply_at')->orWhere('last_reply_at', '<', $cutoff); })
+    ->where(function ($q) use ($cutoff) { $q->whereNull('last_customer_reply_at')->orWhere('last_customer_reply_at', '<', $cutoff); })
     ->orderBy('id')
     ->pluck('id')
     ->toArray();

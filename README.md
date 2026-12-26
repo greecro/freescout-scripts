@@ -44,7 +44,7 @@ Internet → Cloudflare → NPMPlus (SSL, Real-IP) → LXC FreeScout
 | `restore.sh` | LXC | DB + Storage aus R2 oder lokalem Snapshot wiederherstellen | Bei Bedarf |
 | `status.sh` | LXC | Dashboard: Version, Disk, Queue, Cron, SSL, letzte Backups | Bei Bedarf |
 | `health-check.sh` | LXC | HTTP, DB, Queue, Cron + Webhook bei Fehler | Bei Bedarf / Cron |
-| `mailbox-retention.php` | LXC (www-data) | Abgeschlossene Konversationen eines Postfachs nach Frist endgültig löschen (Standard Trockenlauf, `--apply` löscht) | Täglich, je Postfach mit Löschfrist **Nicht einsetzen ohne Freigabe von Dany (Entscheidung 2026-12-14: Support-Mails werden nicht gelöscht); Stand 2026-12-15 auf dem Gast nicht eingerichtet.** |
+| `mailbox-retention.php` | LXC (www-data) | Abgeschlossene Konversationen eines Postfachs nach Frist endgültig löschen (Standard Trockenlauf, `--apply` löscht) | Täglich 04:15 über `mailbox-retention.sh` (root-Cron, healthchecks `freescout-mailbox-retention`), nur Postfach 24 support@macscreeny.com mit 3 Jahren nach letztem Kontakt (Lena 2026-12-26). Weitere Postfächer nur mit neuer Freigabe. |
 
 ---
 
