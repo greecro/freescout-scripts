@@ -10,4 +10,4 @@ if ! source /etc/freescout/notify.sh 2>/dev/null; then notify(){ :;}; hc_start()
 hc_start "${HC_URL_MAILBOX_RETENTION:-}"
 trap 'hc_report $?' EXIT
 cd /tmp
-runuser -u www-data -- /usr/bin/php /usr/local/sbin/mailbox-retention.php --mailbox="$MAILBOX" --days="$DAYS" --apply
+/usr/sbin/runuser -u www-data -- /usr/bin/php /usr/local/sbin/mailbox-retention.php --mailbox="$MAILBOX" --days="$DAYS" --apply
